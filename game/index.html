@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable sealed-bid duel arena</title>
+<link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">BA</div>
+    <div>
+      <h1>BotArena</h1>
+      <p>Replayable sealed-bid duels for autonomous bots</p>
+    </div>
+  </div>
+  <nav class="tabs" aria-label="Screens">
+    <button data-view="arena" class="tab">⚔ Arena</button>
+    <button data-view="replay" class="tab">↺ Replay</button>
+    <button data-view="leaderboard" class="tab">🏆 Leaderboard</button>
+    <button data-view="compare" class="tab">⇄ Compare versions</button>
+    <button data-view="developer" class="tab">&lt;/&gt; Developer</button>
+  </nav>
+  <div class="seed-chip" title="Current duel seed and log hash">
+    <span>SEED <strong id="chip-seed">—</strong></span>
+    <span>HASH <strong id="chip-hash">—</strong></span>
+  </div>
+</header>
+<div class="rules-strip">
+  <span><b>30</b> orders</span><span>size <b>1–5</b> capacity</span><span>ceiling <b>8–28¢</b></span>
+  <span>cost <b>3¢</b>/unit</span><span>start <b>24</b> capacity</span>
+  <span>valid bid: <b>above cost, ≤ ceiling</b></span><span><b>lowest</b> valid bid wins</span>
+  <span>tie → <b>Seat A</b> (fixed priority)</span><span>same sequence <b>twice, seats swapped</b></span>
+  <span>winner profit = <b>bid − cost</b></span>
+</div>
+<main id="view"></main>
+<script src="./src/bot-interface.js"></script>
+<script src="./src/builtin-bots.js"></script>
+<script src="./src/duel-engine.js"></script>
+<script src="./src/log-export-import.js"></script>
+<script src="./src/leaderboard.js"></script>
+<script src="./src/main.js"></script>
+</body>
+</html>
