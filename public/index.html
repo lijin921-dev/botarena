@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BotArena — replayable bot duels</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0f1220;color:#e8eaf6;margin:0;padding:20px}
+h1{margin:0 0 4px}.sub{color:#9aa3c7;margin-bottom:16px}
+.wrap{display:flex;gap:20px;flex-wrap:wrap}canvas{background:#171b31;border-radius:12px}
+.panel{background:#171b31;border-radius:12px;padding:16px;min-width:280px;flex:1}
+button,select,input{background:#232947;color:#fff;border:1px solid #3a4170;border-radius:8px;padding:8px 10px;margin:2px}
+button{cursor:pointer;background:#4f6bff;border:none}table{width:100%;border-collapse:collapse}
+td,th{padding:6px;border-bottom:1px solid #2a3054;text-align:left}.hp{height:10px;background:#2a3054;border-radius:5px}
+.hp>i{display:block;height:100%;background:#4ade80;border-radius:5px}
+</style></head><body>
+<h1>🤖 BotArena</h1><div class="sub">Autonomous bots duel tick by tick. Every match is seeded, deterministic and replayable.</div>
+<div class="wrap">
+<div>
+<canvas id="arena" width="480" height="480"></canvas>
+<div id="status">Pick two bots and start a match.</div>
+<div>
+<select id="botA"></select><select id="botB"></select>
+<input id="seed" placeholder="seed (optional)" size="14">
+<button id="fight">▶ Start match</button><button id="replayBtn">↻ Replay</button>
+</div>
+<div id="bars"></div>
+</div>
+<div class="panel"><h3>🏆 Leaderboard (Elo)</h3><table id="board"></table>
+<h3>Submit a bot</h3>
+<input id="newName" placeholder="bot name">
+<select id="newStrategy"><option>aggressive</option><option>defensive</option><option>kiter</option><option>balanced</option><option>berserker</option></select>
+<button id="addBot">Submit bot</button>
+<p style="color:#9aa3c7">Bots are declarative strategies — see <code>docs/BOTS.md</code>. API: <code>POST /api/bots</code>, <code>POST /api/matches</code>, <code>GET /api/leaderboard</code>.</p>
+</div></div>
+<script>
+const $=id=>document.getElementById(id),ctx=$('arena').getContext('2d');let replay=null,timer=null;
+async function api(p,o){const r=await fetch(p,o);const j=await r.json();if(!r.ok)throw new Error(j.error);return j}
+async function refresh(){
+ const {bots}=await api('/api/bots');
+ for(const sel of [$('botA'),$('botB')]){const v=sel.value;sel.innerHTML=bots.map(b=>`<option>${b.name}</option>`).join('');if(v)sel.value=v}
+ if(bots[1])$('botB').value=bots[1].name;
+ const {leaderboard}=await api('/api/leaderboard');
+ $('board').innerHTML='<tr><th>#</th><th>Bot</th><th>Strategy</th><th>Elo</th><th>W-L-D</th></tr>'+
+  leaderboard.map((b,i)=>`<tr><td>${i+1}</td><td>${b.name}</td><td>${b.strategy}</td><td>${b.rating}</td><td>${b.wins}-${b.losses}-${b.draws}</td></tr>`).join('');
+}
+function draw(frame){
+ const W=480,cell=W/12;ctx.clearRect(0,0,W,W);
+ ctx.strokeStyle='#232947';for(let i=0;i<=12;i++){ctx.beginPath();ctx.moveTo(i*cell,0);ctx.lineTo(i*cell,W);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i*cell);ctx.lineTo(W,i*cell);ctx.stroke()}
+ const colors=['#4f6bff','#ff5c7a'];
+ frame.fighters.forEach((f,i)=>{
+  ctx.fillStyle=colors[i];ctx.beginPath();ctx.arc(f.x*cell+cell/2,f.y*cell+cell/2,cell*0.36,0,7);ctx.fill();
+  if(f.shield){ctx.strokeStyle='#ffd166';ctx.lineWidth=3;ctx.beginPath();ctx.arc(f.x*cell+cell/2,f.y*cell+cell/2,cell*0.46,0,7);ctx.stroke();ctx.lineWidth=1}
+  ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.textAlign='center';
+  ctx.fillText(f.slot,f.x*cell+cell/2,f.y*cell+cell/2+4);
+ });
+ $('bars').innerHTML=frame.fighters.map((f,i)=>
+  `<div>${f.slot} · ${f.name} — HP ${f.hp} · EN ${f.energy}<div class="hp"><i style="width:${f.hp}%;background:${colors[i]}"></i></div></div>`).join('');
+ const ev=frame.events.map(e=>`${e.slot}:${e.type}${e.damage?' -'+e.damage:''}`).join('  ');
+ $('status').textContent=`Tick ${frame.tick}  ${ev}`;
+}
+function play(){
+ if(!replay)return;clearInterval(timer);let i=0;draw(replay.frames[0]);
+ timer=setInterval(()=>{i++;if(i>=replay.frames.length){clearInterval(timer);
+  $('status').textContent=`🏁 Winner: ${replay.winner==='draw'?'draw':replay.bots[replay.winner==='A'?0:1].name} in ${replay.ticks} ticks · seed ${replay.seed} · hash ${replay.replayHash.slice(0,12)}…`;return}
+  draw(replay.frames[i])},220);
+}
+$('fight').onclick=async()=>{
+ try{const {match}=await api('/api/matches',{method:'POST',headers:{'content-type':'application/json'},
+  body:JSON.stringify({botA:$('botA').value,botB:$('botB').value,seed:$('seed').value||undefined})});
+  replay=(await api(`/api/matches/${match.id}/replay`)).replay;play();refresh();
+ }catch(e){$('status').textContent='⚠ '+e.message}
+};
+$('replayBtn').onclick=play;
+$('addBot').onclick=async()=>{
+ try{await api('/api/bots',{method:'POST',headers:{'content-type':'application/json'},
+  body:JSON.stringify({name:$('newName').value,strategy:$('newStrategy').value})});refresh();
+ }catch(e){alert(e.message)}
+};
+refresh();
+</script></body></html>

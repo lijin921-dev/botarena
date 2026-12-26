@@ -1,0 +1,1 @@
+{"description":"BotArena: a replayable duel arena for autonomous bots","engines":{"node":">=18"},"name":"botarena","private":true,"scripts":{"demo":"node scripts/demo.js","start":"node src/server.js","test":"node --test"},"type":"module","version":"1.0.0"}
